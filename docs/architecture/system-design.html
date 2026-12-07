@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<!--
+  Trail-Scout system design (16x9).
+  Source for system-design-16x9.png. Rebuild with:
+    python docs/architecture/render.py
+  Keep the figures in step with the code: scoring weights (trail_scout/scoring.py),
+  guardrail retries (trail_scout/crew/crew.py), search radii and cache times
+  (trail_scout/providers/trails.py).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trail-Scout: system design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@600;700&display=block" rel="stylesheet">
+<style>
+  :root {
+    --ink: #16181d; --soft: #5c6068; --rule: #d9dbdf;
+    --blue: #2b5a8c; --red: #b0393b; --page: #fff;
+    --mono: "IBM Plex Mono", Menlo, monospace;
+    --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+    --serif: "IBM Plex Serif", Georgia, serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; background: var(--page); }
+  body { font-family: var(--sans); color: var(--ink); padding: 18px; }
+  .frame { border: 2px solid var(--ink); width: 100%; height: 100%; padding: 26px 40px 0; position: relative; }
+
+  header { display: flex; justify-content: space-between; align-items: flex-end;
+           border-bottom: 1px solid var(--rule); padding-bottom: 12px; }
+  h1 { font-family: var(--serif); font-weight: 700; font-size: 29px; letter-spacing: -0.2px; }
+  .sub { font-family: var(--serif); font-weight: 600; font-size: 18px; color: #3d5470; margin-top: 3px; }
+  .sub b { color: var(--ink); }
+  .tag { font-family: var(--mono); font-size: 11.5px; letter-spacing: 2.6px; color: var(--soft); }
+
+  .layer { display: grid; grid-template-columns: 170px 1600px; column-gap: 34px;
+           border-bottom: 1px solid var(--rule); padding: 11px 0 10px; }
+  .layer:last-of-type { border-bottom: none; }
+  .label { font-family: var(--mono); font-size: 12.5px; line-height: 1.45; }
+  .label .name { letter-spacing: 2px; display: block; margin-bottom: 6px; }
+
+  .box { border: 2px solid var(--ink); padding: 9px 13px; background: #fff; }
+  .box.lm { border-color: var(--blue); }
+  .box.guard { border-color: var(--red); }
+  .box.data { border: 1.5px dashed #8a8d93; }
+  .kicker { font-size: 10.5px; letter-spacing: 0.4px; text-transform: uppercase; color: var(--soft); margin-bottom: 3px; }
+  .title { font-size: 14.5px; font-weight: 600; margin-bottom: 3px; }
+  .title.c { text-align: center; }
+  .lm > .title { color: var(--blue); }
+  .guard > .title { color: var(--red); }
+  .body { font-size: 11.6px; line-height: 1.42; color: var(--soft); }
+  .center { text-align: center; }
+  .code { font-family: var(--mono); font-size: 12.6px; color: var(--ink); line-height: 1.5; }
+  .code small { display: block; font-family: var(--sans); font-size: 11px; color: var(--soft); line-height: 1.35; margin-bottom: 4px; }
+  .code .h { font-family: var(--sans); font-weight: 600; font-size: 12.4px; }
+
+  .row { display: flex; align-items: center; }
+  .arrow { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
+  .arrow svg { display: block; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 385px); column-gap: 20px; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, 304px); column-gap: 20px; }
+  .caption { font-size: 11.6px; color: var(--soft); margin-top: 7px; }
+  .caption b { color: var(--ink); font-weight: 600; }
+  .mono { font-family: var(--mono); }
+
+  .delivery-head { font-family: var(--mono); font-size: 12.5px; letter-spacing: 2px; line-height: 1.45; margin-bottom: 7px; }
+  .delivery-head span { letter-spacing: 0; display: block; }
+  .flow { font-family: var(--mono); font-size: 12.6px; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+
+  .legend { position: absolute; left: 40px; right: 40px; bottom: 0; height: 38px; border-top: 1px solid var(--rule);
+            display: flex; align-items: center; gap: 30px; font-family: var(--mono); font-size: 12px; }
+  .legend i { display: inline-block; width: 26px; height: 13px; margin-right: 9px; vertical-align: -2px; border: 2px solid var(--ink); }
+  .legend i.lm { border-color: var(--blue); }
+  .legend i.guard { border-color: var(--red); }
+  .legend i.data { border: 1.5px dashed #8a8d93; }
+</style>
+</head>
+<body>
+<div class="frame">
+
+<header>
+  <div>
+    <h1>Trail-Scout, a morning trail-run planner</h1>
+    <div class="sub">Plain Python <b>gathers the facts</b>, four agents <b>make the judgment calls</b>, code <b>checks every number</b></div>
+  </div>
+  <div class="tag">TRAIL-SCOUT / CREWAI FLOW / SYSTEM DESIGN</div>
+</header>
+
+<!-- ============================ AGENT LAYER ============================ -->
+<section class="layer">
+  <div class="label"><span class="name">AGENT LAYER</span>
+    <span class="note">4 agents in one<br>CrewAI crew,<br>run in order</span></div>
+  <div>
+    <div class="row">
+      <div class="box center" style="width:170px; padding:14px 10px">
+        <div style="font-size:14.5px">plan request</div><div class="body">CLI · run.sh · web UI</div>
+      </div>
+      <div class="arrow" style="width:44px"><svg width="34" height="12"><line x1="0" y1="6" x2="27" y2="6" stroke="#16181d" stroke-width="2"/><path d="M26 1 L34 6 L26 11 Z" fill="#16181d"/></svg></div>
+      <div class="box" style="width:450px">
+        <div class="title c">gather · TrailScoutFlow</div>
+        <div class="body center">plain Python, before any model: the free window, the place,<br>the forecast and air quality, trails nearby, the training load,<br>then a first scored shortlist. Models choose, code computes</div>
+      </div>
+      <div class="arrow" style="width:44px"><svg width="34" height="12"><line x1="0" y1="6" x2="27" y2="6" stroke="#16181d" stroke-width="2"/><path d="M26 1 L34 6 L26 11 Z" fill="#16181d"/></svg></div>
+      <div class="box guard" style="width:410px">
+        <div class="title c">route</div>
+        <div class="body center">deterministic: no trails, or none fits the window → no pick;<br>--llm rules → the rules path; otherwise the crew.<br>If the crew fails, the rules plan and the report says so</div>
+      </div>
+      <div class="arrow" style="width:44px"><svg width="40" height="64"><path d="M0 32 C 18 32, 16 9, 32 9" fill="none" stroke="#16181d" stroke-width="2"/><path d="M30 4 L38 9 L30 14 Z" fill="#16181d"/><path d="M0 32 C 18 32, 16 55, 32 55" fill="none" stroke="#16181d" stroke-width="2"/><path d="M30 50 L38 55 L30 60 Z" fill="#16181d"/></svg></div>
+      <div style="width:438px; display:flex; flex-direction:column; gap:10px">
+        <div class="box" style="padding:7px 13px">
+          <div style="font-size:13.5px">plan shown</div>
+          <div class="body">the pick and two alternatives · the brief · the decision tree: each question, who answered it, why the others lost</div>
+        </div>
+        <div class="box guard" style="padding:7px 13px">
+          <div style="font-size:13.5px; color:var(--red)">no pick</div>
+          <div class="body">nothing mapped within 30 km, the trail service is down, or nothing fits the free window: the plan says which</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- hand-off strip: the route box feeds the four agents -->
+    <svg width="1600" height="64" style="display:block">
+      <line x1="913" y1="0" x2="913" y2="44" stroke="#16181d" stroke-width="2"/>
+      <line x1="192" y1="44" x2="1407" y2="44" stroke="#16181d" stroke-width="2"/>
+      <g fill="#16181d">
+        <line x1="192" y1="44" x2="192" y2="56" stroke="#16181d" stroke-width="2"/><path d="M187 55 L192 63 L197 55 Z"/>
+        <line x1="597" y1="44" x2="597" y2="56" stroke="#16181d" stroke-width="2"/><path d="M592 55 L597 63 L602 55 Z"/>
+        <line x1="1002" y1="44" x2="1002" y2="56" stroke="#16181d" stroke-width="2"/><path d="M997 55 L1002 63 L1007 55 Z"/>
+        <line x1="1407" y1="44" x2="1407" y2="56" stroke="#16181d" stroke-width="2"/><path d="M1402 55 L1407 63 L1412 55 Z"/>
+      </g>
+      <rect x="250" y="3" width="320" height="27" fill="none" stroke="#b0393b" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <text x="410" y="21" text-anchor="middle" font-family="IBM Plex Sans, Helvetica" font-size="12" fill="#b0393b">--llm rules → the rules path below, no model</text>
+      <rect x="930" y="3" width="400" height="27" fill="none" stroke="#b0393b" stroke-width="2"/>
+      <text x="1130" y="21" text-anchor="middle" font-family="IBM Plex Sans, Helvetica" font-size="12" fill="#b0393b">guardrail on the selector: a shortlisted trail that fits, 2 retries</text>
+      <text x="1346" y="21" font-family="IBM Plex Sans, Helvetica" font-size="12" fill="#5c6068">sequential: each agent reads the ones before</text>
+    </svg>
+
+    <div class="grid4">
+      <div class="box lm">
+        <div class="kicker">AGENT 1 · JUDGMENT MODEL · → SESSIONTARGET</div>
+        <div class="title">coach</div>
+        <div class="body">Sets today's effort (rest, easy, moderate or long) and the minutes to aim for, from the 7- and 14-day training load and the free window.</div>
+      </div>
+      <div class="box lm">
+        <div class="kicker">AGENT 2 · JUDGMENT MODEL · → CONDITIONSREPORT</div>
+        <div class="title">conditions analyst</div>
+        <div class="body">Reads feels-like, rain, wind, UV, AQI and sunrise: shade or open, hazards, start time, gear, muddy trails to skip.</div>
+      </div>
+      <div class="box lm">
+        <div class="kicker">AGENT 3 · JUDGMENT MODEL + TOOL · → TRAILPICK</div>
+        <div class="title">trail selector</div>
+        <div class="body">Calls Score trails with the coach's target and the analyst's preference; picks one trail and two alternatives.</div>
+      </div>
+      <div class="box lm">
+        <div class="kicker">AGENT 4 · WRITER MODEL · → MARKDOWN</div>
+        <div class="title">brief writer</div>
+        <div class="body">A short morning brief: trail, start and back-by times, what to wear, alternatives, why. Every number kept as given.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ TOOLS LAYER ============================ -->
+<section class="layer">
+  <div class="label"><span class="name">TOOLS LAYER</span>
+    <span class="note">1 agent tool,<br>every number<br>computed here</span></div>
+  <div class="grid4">
+    <div class="box">
+      <div class="kicker">FROM THE SELECTOR</div>
+      <div class="code">score_trails<small>ranks candidates for a target, effort and surroundings: 0.4 duration · 0.25 weather · 0.2 freshness · 0.15 effort</small>exclude_ids<small>leave trails out, such as muddy dirt after rain</small></div>
+    </div>
+    <div class="box">
+      <div class="kicker">FROM THE FLOW, BEFORE THE CREW</div>
+      <div class="code">get_available_time<small>the free window: first event minus 45 min, never past 10:00</small>training_load<small>km and minutes over 7 and 14 days, days since a long or hard run</small></div>
+    </div>
+    <div class="box guard">
+      <div class="kicker">GUARDRAIL ON THE SELECTOR · DETERMINISTIC</div>
+      <div class="code">make_pick_guardrail<small>trail_id from today's candidates; its time, recomputed in code, fits the window. A miss goes back to the agent, 2 retries</small><span class="h">Corrected in code</span><small>the pick's name and minutes come from the trail data, not the model</small></div>
+    </div>
+    <div class="box">
+      <div class="kicker">RULES PATH · NO MODEL</div>
+      <div class="code">default_target<small>long 100 min on a weekend with no long run in 6 days; else moderate 60 or easy 45</small>score_trails<small>the same scoring, so the crew and the rules compare like for like</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ MODEL BACKENDS ============================ -->
+<section class="layer">
+  <div class="label"><span class="name">MODEL<br>BACKENDS</span>
+    <span class="note">--llm picks who<br>answers the agents</span></div>
+  <div>
+    <div class="grid4">
+      <div class="box data">
+        <div class="kicker">REPLAY · THE DEFAULT · FREE, INSTANT</div>
+        <div class="title">replay cassettes</div>
+        <div class="body">Recorded answers for 4 demo days, returned per agent in order. The real Flow, tool and guardrail still run; no model is called.</div>
+      </div>
+      <div class="box lm">
+        <div class="kicker">QWEN · QWEN3.8:27B, LOCAL · FREE</div>
+        <div class="title">local Qwen through Ollama</div>
+        <div class="body">All four agents on one local model, 32k context, native tool calls, 2 to 3 minutes a plan. Ollama runs only when needed.</div>
+      </div>
+      <div class="box lm">
+        <div class="kicker">HOSTED · API KEY · A FEW CENTS</div>
+        <div class="title">hosted models</div>
+        <div class="body"><span style="white-space:nowrap">claude-opus-5-5</span> for the coach, analyst and selector; <span style="white-space:nowrap">claude-haiku-5-5</span> for the brief, 16k output tokens.</div>
+      </div>
+      <div class="box">
+        <div class="kicker">RULES · NO CREW · FREE, INSTANT</div>
+        <div class="title">rules</div>
+        <div class="body">The default target and the same scoring, with no agents. Also the safety net: when a crew backend fails, the Flow plans with the rules.</div>
+      </div>
+    </div>
+    <div class="caption"><b>Same crew, any backend.</b> <span class="mono">CassetteLLM</span> records a live backend's answers with a digest of each request, so a replay notices when prompts or inputs drift. Re-record with <span class="mono">scripts/record_cassettes.py</span>.</div>
+  </div>
+</section>
+
+<!-- ============================ MEMORY + DELIVERY ============================ -->
+<section class="layer">
+  <div class="label"><span class="name">MEMORY LAYER</span>
+    <span class="note">on disk; personal<br>files gitignored</span></div>
+  <div class="row" style="align-items:stretch; gap:20px">
+    <div class="box data" style="width:385px">
+      <div class="kicker">LONG TERM · PERSONAL · GITIGNORED</div>
+      <div class="title">Run log and trail preferences</div>
+      <div class="body">Each run you log feeds the training load and freshness, so the coach sees last week. Favorites and blocks steer the scoring.</div>
+    </div>
+    <div class="box data" style="width:385px">
+      <div class="kicker">CACHE · 7 DAYS, "NONE HERE" 1 DAY</div>
+      <div class="title">Trail cache</div>
+      <div class="body">OpenStreetMap trails per rounded place and radius in data/cache/. When Overpass is down, an expired cache still beats nothing.</div>
+    </div>
+    <div class="box data" style="width:385px">
+      <div class="kicker">COMMITTED · FICTIONAL, SO PUBLIC</div>
+      <div class="title">Cassettes and demo data</div>
+      <div class="body">4 recorded crew runs, 32 demo trails and a weekday calendar. Demo trails appear only with no real place: demo mode, offline or replay.</div>
+    </div>
+    <div style="width:385px">
+      <div class="delivery-head">DELIVERY<span>one plan, three ways to see it</span></div>
+      <div class="box" style="padding:8px 13px">
+        <div class="flow" style="white-space:nowrap">Flow <svg width="26" height="10"><line x1="0" y1="5" x2="19" y2="5" stroke="#16181d" stroke-width="2"/><path d="M18 1 L26 5 L18 9 Z" fill="#16181d"/></svg> report + tree <svg width="26" height="10"><line x1="0" y1="5" x2="19" y2="5" stroke="#16181d" stroke-width="2"/><path d="M18 1 L26 5 L18 9 Z" fill="#16181d"/></svg> CLI · web UI</div>
+        <div class="body">Trace first, then the pick. The web UI (FastAPI, one page) shows the same; the daily GitHub Action plans demo data only.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ EXTERNAL DATA ============================ -->
+<section class="layer">
+  <div class="label"><span class="name">EXTERNAL DATA<br>SOURCES</span>
+    <span class="note">free, no API keys</span></div>
+  <div>
+    <div class="grid5">
+      <div class="box data">
+        <div class="title">Open-Meteo forecast</div>
+        <div class="body">Hourly weather for the window,<br>rain in the last 48 h, sunrise,<br>plus air quality (AQI)</div>
+      </div>
+      <div class="box data">
+        <div class="title">Open-Meteo geocoding</div>
+        <div class="body">Place name to coordinates,<br>rounded to about 1 km; also the<br>web UI's suggestions as you type</div>
+      </div>
+      <div class="box data">
+        <div class="title">OpenStreetMap, Overpass</div>
+        <div class="body">Paths, routes and forests nearby;<br>search widens 6 → 15 → 30 km;<br>a busy server is retried, then a mirror</div>
+      </div>
+      <div class="box data">
+        <div class="title">Open-Meteo elevation</div>
+        <div class="body">Climb per km along a trail when<br>OSM has no sac_scale tag:<br>Easy, Moderate or Strenuous</div>
+      </div>
+      <div class="box data">
+        <div class="title">Ollama on this Mac, or the API</div>
+        <div class="body">qwen3.8:27b, 17 GB, started on<br>demand; the hosted models need<br>ANTHROPIC_API_KEY. Replay calls neither</div>
+      </div>
+    </div>
+    <div class="caption">Your location lives only in <span class="mono">.env</span> and is rounded to about 1 km before any API sees it. A real place gets real trails or none: the fictional demo trails never stand in for one.</div>
+  </div>
+</section>
+
+<div class="legend">
+  <span><i class="lm"></i>agent, language model</span>
+  <span><i class="guard"></i>guardrail, deterministic</span>
+  <span><i></i>step or tool, deterministic</span>
+  <span><i class="data"></i>data, memory and retrieval</span>
+</div>
+
+</div>
+</body>
+</html>
