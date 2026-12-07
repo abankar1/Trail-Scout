@@ -18,11 +18,7 @@ The system design, layer by layer: the four agents, the tool and guardrail that 
 
 The diagram is built from [system-design.html](architecture/system-design.html). After editing it, rebuild the PNG with `python docs/architecture/render.py`, which needs Google Chrome.
 
-The Flow on its own:
-
-![Trail-Scout system architecture: the CLI runs the Flow, which gathers data from Open-Meteo, Overpass and local files, then routes to the crew, the rules path or no fit, and ends in the report](architecture.svg)
-
-The same shape in text:
+The Flow on its own, in text:
 
 ```
 main.py (plan, `log`, `ui`)  or  the web UI (trail_scout/web/app.py)
