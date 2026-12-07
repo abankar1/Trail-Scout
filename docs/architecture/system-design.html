@@ -34,7 +34,7 @@
   .tag { font-family: var(--mono); font-size: 11.5px; letter-spacing: 2.6px; color: var(--soft); }
 
   .layer { display: grid; grid-template-columns: 170px 1600px; column-gap: 34px;
-           border-bottom: 1px solid var(--rule); padding: 11px 0 10px; }
+           border-bottom: 1px solid var(--rule); padding: 9px 0 8px; }
   .layer:last-of-type { border-bottom: none; }
   .label { font-family: var(--mono); font-size: 12.5px; line-height: 1.45; }
   .label .name { letter-spacing: 2px; display: block; margin-bottom: 6px; }
@@ -131,7 +131,7 @@
       <rect x="250" y="3" width="320" height="27" fill="none" stroke="#b0393b" stroke-width="1.6" stroke-dasharray="4 3"/>
       <text x="410" y="21" text-anchor="middle" font-family="IBM Plex Sans, Helvetica" font-size="12" fill="#b0393b">--llm rules → the rules path below, no model</text>
       <rect x="930" y="3" width="400" height="27" fill="none" stroke="#b0393b" stroke-width="2"/>
-      <text x="1130" y="21" text-anchor="middle" font-family="IBM Plex Sans, Helvetica" font-size="12" fill="#b0393b">guardrail on the selector: a shortlisted trail that fits, 2 retries</text>
+      <text x="1130" y="21" text-anchor="middle" font-family="IBM Plex Sans, Helvetica" font-size="12" fill="#b0393b">guardrails on the coach, selector and brief, 2 retries each</text>
       <text x="1346" y="21" font-family="IBM Plex Sans, Helvetica" font-size="12" fill="#5c6068">sequential: each agent reads the ones before</text>
     </svg>
 
@@ -154,7 +154,7 @@
       <div class="box lm">
         <div class="kicker">AGENT 4 · WRITER MODEL · → MARKDOWN</div>
         <div class="title">brief writer</div>
-        <div class="body">A short morning brief: trail, start and back-by times, what to wear, alternatives, why. Every number kept as given.</div>
+        <div class="body">A short morning brief: trail, start and back-by times, what to wear, alternatives, why. Every number checked in code.</div>
       </div>
     </div>
   </div>
@@ -174,8 +174,8 @@
       <div class="code">get_available_time<small>the free window: first event minus 45 min, never past 10:00</small>training_load<small>km and minutes over 7 and 14 days, days since a long or hard run</small></div>
     </div>
     <div class="box guard">
-      <div class="kicker">GUARDRAIL ON THE SELECTOR · DETERMINISTIC</div>
-      <div class="code">make_pick_guardrail<small>trail_id from today's candidates; its time, recomputed in code, fits the window. A miss goes back to the agent, 2 retries</small><span class="h">Corrected in code</span><small>the pick's name and minutes come from the trail data, not the model</small></div>
+      <div class="kicker">GUARDRAILS · DETERMINISTIC · 2 RETRIES EACH</div>
+      <div class="code">make_target_guardrail<small>the coach's target fits the window; a rest day is 0 min</small>make_pick_guardrail<small>a candidate that fits; its name and minutes come from code</small>make_brief_guardrail<small>every number in the brief is from the plan, or the brief is left out</small></div>
     </div>
     <div class="box">
       <div class="kicker">RULES PATH · NO MODEL</div>
