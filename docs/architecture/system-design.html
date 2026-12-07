@@ -93,12 +93,12 @@
   <div>
     <div class="row">
       <div class="box center" style="width:170px; padding:14px 10px">
-        <div style="font-size:14.5px">plan request</div><div class="body">CLI · run.sh · web UI</div>
+        <div style="font-size:14.5px">plan request</div><div class="body">CLI · run.sh · web UI<br>optional: your effort, minutes, trail km, window</div>
       </div>
       <div class="arrow" style="width:44px"><svg width="34" height="12"><line x1="0" y1="6" x2="27" y2="6" stroke="#16181d" stroke-width="2"/><path d="M26 1 L34 6 L26 11 Z" fill="#16181d"/></svg></div>
       <div class="box" style="width:450px">
         <div class="title c">gather · TrailScoutFlow</div>
-        <div class="body center">plain Python, before any model: the free window, the place,<br>the forecast and air quality, trails nearby, the training load,<br>then a first scored shortlist. Models choose, code computes</div>
+        <div class="body center">plain Python, before any model: the free window (or yours), the place,<br>the forecast and air quality, trails nearby, the training load,<br>then a first scored shortlist. Models choose, code computes</div>
       </div>
       <div class="arrow" style="width:44px"><svg width="34" height="12"><line x1="0" y1="6" x2="27" y2="6" stroke="#16181d" stroke-width="2"/><path d="M26 1 L34 6 L26 11 Z" fill="#16181d"/></svg></div>
       <div class="box guard" style="width:410px">
@@ -113,7 +113,7 @@
         </div>
         <div class="box guard" style="padding:7px 13px">
           <div style="font-size:13.5px; color:var(--red)">no pick</div>
-          <div class="body">nothing mapped within 30 km, the trail service is down, or nothing fits the free window: the plan says which</div>
+          <div class="body">nothing mapped within 30 km, the trail service is down, nothing fits the free window, or nothing is the length you asked: the plan says which</div>
         </div>
       </div>
     </div>
@@ -139,7 +139,7 @@
       <div class="box lm">
         <div class="kicker">AGENT 1 · JUDGMENT MODEL · → SESSIONTARGET</div>
         <div class="title">coach</div>
-        <div class="body">Sets today's effort (rest, easy, moderate or long) and the minutes to aim for, from the 7- and 14-day training load and the free window.</div>
+        <div class="body">Sets today's effort (rest, easy, moderate or long) and minutes from the 7- and 14-day load and the window, keeping any you chose.</div>
       </div>
       <div class="box lm">
         <div class="kicker">AGENT 2 · JUDGMENT MODEL · → CONDITIONSREPORT</div>
@@ -175,7 +175,7 @@
     </div>
     <div class="box guard">
       <div class="kicker">GUARDRAILS · DETERMINISTIC · 2 RETRIES EACH</div>
-      <div class="code">make_target_guardrail<small>the coach's target fits the window; a rest day is 0 min</small>make_pick_guardrail<small>a candidate that fits; its name and minutes come from code</small>make_brief_guardrail<small>every number in the brief is from the plan, or the brief is left out</small></div>
+      <div class="code">make_target_guardrail<small>the coach keeps your effort and minutes; the target fits the window</small>make_pick_guardrail<small>a candidate that fits; its name and minutes come from code</small>make_brief_guardrail<small>every number in the brief is from the plan, or the brief is left out</small></div>
     </div>
     <div class="box">
       <div class="kicker">RULES PATH · NO MODEL</div>

@@ -26,7 +26,7 @@ main.py (plan, `log`, `ui`)  or  the web UI (trail_scout/web/app.py)
        gather  ─► free window, weather, nearby trails, training load, starting shortlist   (plain Python)
        route   ─► "no_fit" | "crew" | "rules"
        crew    ─► TrailScoutCrew (sequential) on a replay cassette, local Qwen or the hosted models
-                    coach_task       → SessionTarget, checked: the target fits the window
+                    coach_task       → SessionTarget, checked: keeps your effort and minutes, fits the window
                     conditions_task  → ConditionsReport
                     selection_task   → TrailPick, checked: a shortlisted trail that fits
                     brief_task       → markdown brief, checked: only numbers from the plan
@@ -37,7 +37,7 @@ main.py (plan, `log`, `ui`)  or  the web UI (trail_scout/web/app.py)
 
 ## The one rule
 
-**Models choose, code computes.** Every number a plan depends on comes from plain Python: the free window, trail lengths and run times, distances, weather figures, training load and trail scores. The agents receive those as task inputs or through a tool, and make the judgment calls on top. Deterministic guardrails check three of the four answers: the coach's target must fit the window, the selector can only return a trail that the code put on today's candidate list, and the brief may only use numbers from the plan.
+**Models choose, code computes.** Every number a plan depends on comes from plain Python: the free window, trail lengths and run times, distances, weather figures, training load and trail scores. The agents receive those as task inputs or through a tool, and make the judgment calls on top. Deterministic guardrails check three of the four answers: the coach's target must keep any effort and minutes you chose and fit the window, the selector can only return a trail that the code put on today's candidate list, and the brief may only use numbers from the plan.
 
 ## Step by step
 
